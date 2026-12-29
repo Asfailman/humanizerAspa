@@ -103,6 +103,39 @@ test('flags review-only patterns without modifying text', () => {
   }
 });
 
+test('auto-fixes common real-world AI prose in auto mode', () => {
+  const input = [
+    'We are thrilled to announce our comprehensive platform.',
+    'Furthermore, it is important to note that this tool could potentially play a crucial role in order to streamline your workflow.',
+    'It not only saves time, but also helps teams foster innovation, elevate quality, and harness robust analytics.',
+    'Moreover, due to the fact that it offers a plethora of seamless features, teams can effortlessly optimize output.',
+    'At its core, this is truly groundbreaking. That\'s the real win.',
+    'Nevertheless, you can commence today. As you know, setup takes minutes.',
+  ].join(' ');
+
+  const result = humanizeText(input, { mode: 'auto' });
+  assert.notEqual(result.text, input);
+  assert.doesNotMatch(result.text, /thrilled to announce/i);
+  assert.doesNotMatch(result.text, /comprehensive/i);
+  assert.doesNotMatch(result.text, /Furthermore/i);
+  assert.doesNotMatch(result.text, /it is important to note that/i);
+  assert.doesNotMatch(result.text, /could potentially/i);
+  assert.doesNotMatch(result.text, /in order to/i);
+  assert.doesNotMatch(result.text, /due to the fact that/i);
+  assert.doesNotMatch(result.text, /plethora of/i);
+  assert.doesNotMatch(result.text, /effortlessly/i);
+  assert.doesNotMatch(result.text, /At its core,/i);
+  assert.doesNotMatch(result.text, /That's the real win\./i);
+  assert.doesNotMatch(result.text, /As you know,/i);
+  assert.doesNotMatch(result.text, /\buse and use\b/i);
+  assert.ok(result.stats.fixedCount >= 10, `expected >=10 auto-fixes, got ${result.stats.fixedCount}`);
+
+  // Idempotent on second pass
+  const second = humanizeText(result.text, { mode: 'auto' });
+  assert.equal(second.text, result.text);
+  assert.equal(second.stats.fixedCount, 0);
+});
+
 test('strictCopyedit limits auto-fixes to lossless cleanups only', () => {
   const input = 'Great question! The CLI serves as the main tool and is well-documented. Let us delve into it.';
   const result = humanizeText(input, { mode: 'auto', strictCopyedit: true });
@@ -119,6 +152,7 @@ test('humanizeText is idempotent in auto mode', () => {
 
   assert.equal(second.text, first.text);
   assert.equal(second.stats.fixedCount, 0);
+  assert.doesNotMatch(first.text, /\buse and use\b/i);
 });
 
 test('normalizes unmatched curly quotes outside direct quotes', () => {

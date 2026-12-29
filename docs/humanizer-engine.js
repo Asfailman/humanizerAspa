@@ -70,6 +70,10 @@ function capitalizeSentenceStart(text) {
 
 function cleanupWhitespace(text) {
   return text
+    .replace(/\b(use|start|help|show|improve|build|has|is)\s+and\s+\1\b/gi, '$1')
+    .replace(/\bhelp(s?)\s+with\s+to\s+/gi, 'help$1 ')
+    .replace(/\bhelp(s?)\s+with\s+order\s+to\s+/gi, 'help$1 ')
+    .replace(/\b(a)\s+(important|easy|effective|entire|essential)\b/gi, (_, a, word) => `${a === 'A' ? 'An' : 'an'} ${word}`)
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/^[ \t]+(?=\S)/gm, (ws, offset, str) => {
       // Preserve intentional indentation inside lists if preceded by bullet/number
@@ -78,21 +82,35 @@ function cleanupWhitespace(text) {
       return before.length === 0 ? '' : ws;
     })
     .replace(/[ \t]+([,.;:!?])/g, '$1')
+    .replace(/([.!?]\s*)([,;:]+)/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
 const AUTO_FIX_RULES = [
-  // §22 Chatbot residue (lossless)
+  // §22 Chatbot residue & hype announcements (lossless for conversational wrapper)
   {
     patternNumber: 22,
     category: CATEGORIES.E,
     label: 'Chatbot residue',
     lossless: true,
-    regex: /\b(?:Great question|Certainly|Absolutely|Sure thing|Of course|I['\u2019]d be happy to help|Happy to help|I hope this helps|Hope this helps|Let me know if you['\u2019]d like me to dive deeper|Let me know if you need anything else|Feel free to reach out if you have any questions)[!. ]*/gi,
+    regex: /\b(?:Great question|Certainly|Absolutely|Sure thing|Of course|I['\u2019]d be happy to help|Happy to help|Happy to clarify|Does that make sense|I hope this helps|Hope this helps|Let me know if you['\u2019]d like me to dive deeper|Let me know if you need anything else|Feel free to reach out if you have any questions|Please don['\u2019]t hesitate to reach out|Thank you for your inquiry)[!.? ]*/gi,
     replace: '',
     suggestion: 'Remove chatbot wrapper',
     reason: 'Leaves out assistant greetings and closing filler.',
+  },
+  {
+    patternNumber: 22,
+    category: CATEGORIES.E,
+    label: 'Hype announcement opener',
+    lossless: false,
+    regex: /\b(?:We['\u2019]re|We are|I['\u2019]m|I am)\s+(?:thrilled|excited|pleased|delighted|proud)\s+to\s+(?:announce|share|introduce|unveil)\s+/gi,
+    replace: (m) => {
+      const subject = /^we/i.test(m) ? 'We are sharing ' : 'I am sharing ';
+      return subject;
+    },
+    suggestion: 'State the news directly',
+    reason: 'Replaces press-release excitement with plain wording.',
   },
   // §20 Decorative heading emojis (lossless)
   {
@@ -137,16 +155,59 @@ const AUTO_FIX_RULES = [
     suggestion: 'Drop hyphen after linking verb',
     reason: 'Adverb + participle pairs after a verb do not need a hyphen.',
   },
+  // §2 One-line closers
+  {
+    patternNumber: 2,
+    category: CATEGORIES.A,
+    label: 'One-line closers and dramatic fragments',
+    lossless: false,
+    regex: /\s*\b(?:That['\u2019]?s the real win\.?|That is the real win\.?|Let that sink in\.?|That['\u2019]?s the real game[- ]changer\.?)/gi,
+    replace: '',
+    suggestion: 'Cut the dramatic closer',
+    reason: 'Short punchline verdicts often repeat what the paragraph already showed.',
+  },
+  // §3 Sayings that sound deep
+  {
+    patternNumber: 3,
+    category: CATEGORIES.A,
+    label: 'Sayings that sound deep',
+    lossless: false,
+    regex: /(?:^|(?<=[.!?\n]\s*))(?:At its core,|At the end of the day,|When all is said and done,)\s*/gi,
+    replace: '',
+    suggestion: 'Replace with a concrete claim',
+    reason: 'Sounds weighty without adding specific meaning.',
+  },
   // §4 Staged run-up before the point
   {
     patternNumber: 4,
     category: CATEGORIES.A,
     label: 'Staged run-up before the point',
     lossless: false,
-    regex: /(?:^|(?<=[.!?\n]\s*))(?:Here['\u2019]s what you need to know[.:!]?|Here is what you need to know[.:!]?|Let['\u2019]s dive in[.:!]?|Let['\u2019]s break it down[.:!]?|In today['\u2019]s fast-paced world,|When it comes to [a-z0-9 ]+,\s*)\s*/gi,
+    regex: /(?:^|(?<=[.!?\n]\s*))(?:Here['\u2019]s what you need to know[.:!]?|Here is what you need to know[.:!]?|Let['\u2019]s dive in[.:!]?|Let['\u2019]s break it down[.:!]?|In today['\u2019]s fast-paced world,|In today['\u2019]s ever-evolving world,|When it comes to [a-z0-9 ]+,\s*|Needless to say,|Simply put,|To put it simply,|That being said,|With that being said,)\s*/gi,
     replace: '',
     suggestion: 'Start with the point directly',
     reason: 'Cuts staged throat-clearing before the actual statement.',
+  },
+  {
+    patternNumber: 4,
+    category: CATEGORIES.A,
+    label: 'Staged run-up before the point',
+    lossless: false,
+    regex: /\b(?:It is|It['\u2019]s)\s+(?:important|worth|essential|crucial)\s+to\s+note\s+that\s+/gi,
+    replace: '',
+    suggestion: 'State the point directly',
+    reason: 'Drops filler announcing that the next clause matters.',
+  },
+  // §23 Knowledge-limit disclaimers
+  {
+    patternNumber: 23,
+    category: CATEGORIES.E,
+    label: 'Knowledge-limit disclaimers and guesses',
+    lossless: false,
+    regex: /\b(?:As an AI(?: language model)?,?\s*)/gi,
+    replace: '',
+    suggestion: 'Remove AI self-reference',
+    reason: 'Drops leftover assistant disclaimer.',
   },
   // §25 Meta-document lead-ins
   {
@@ -159,36 +220,80 @@ const AUTO_FIX_RULES = [
     suggestion: 'Cut document meta-commentary',
     reason: 'States the subject directly instead of describing the page.',
   },
+  // §26 Re-explaining what the reader knows
+  {
+    patternNumber: 26,
+    category: CATEGORIES.F,
+    label: 'Re-explaining what the reader knows',
+    lossless: false,
+    regex: /(?:^|(?<=[.!?\n]\s*))(?:As you know,|As mentioned earlier,|As we all know,)\s*/gi,
+    replace: '',
+    suggestion: 'Lead with the new information',
+    reason: 'Respects the reader by skipping reminders they already know.',
+  },
+  // §1 Not only X, but also Y
+  {
+    patternNumber: 1,
+    category: CATEGORIES.A,
+    label: 'Not X but Y',
+    lossless: false,
+    regex: /\bnot only\s+([^,.;\n]{1,60}),?\s+but\s+also\s+/gi,
+    replace: '$1 and ',
+    suggestion: 'State both halves directly',
+    reason: 'Replaces "not only X, but also Y" with plain "X and Y".',
+  },
+  // §9 Stacked qualifiers
+  {
+    patternNumber: 9,
+    category: CATEGORIES.B,
+    label: 'Stacked qualifiers',
+    lossless: false,
+    regex: /\b(could|might|may)\s+(?:potentially|possibly)\b/gi,
+    replace: '$1',
+    suggestion: 'Keep just one hedge',
+    reason: 'Removes doubled hedging.',
+  },
+  {
+    patternNumber: 9,
+    category: CATEGORIES.B,
+    label: 'Stacked qualifiers',
+    lossless: false,
+    regex: /\bpossibly\s+might\b/gi,
+    replace: 'might',
+    suggestion: 'Keep just one hedge',
+    reason: 'Removes doubled hedging.',
+  },
   // §18 Avoiding is, are, and has
   {
     patternNumber: 18,
     category: CATEGORIES.C,
     label: 'Avoiding is, are, and has',
     lossless: false,
-    regex: /\bserves as\b/gi,
+    regex: /\b(?:serves|acts)\s+as\b/gi,
     replace: (m) => matchCase(m, 'is'),
     suggestion: 'Use "is"',
     reason: 'Plain "is" reads cleaner than "serves as".',
   },
   {
+    // Only replace "features" when used as a verb after a subject/conjunction (never "smooth features").
     patternNumber: 18,
     category: CATEGORIES.C,
     label: 'Avoiding is, are, and has',
     lossless: false,
-    regex: /\bfeatures\b/gi,
-    replace: (m) => matchCase(m, 'has'),
+    regex: /\b(it|this|that|which|and|also|now|app|tool|platform|cli|system|product|hotel|site|page|device|service)\s+features\b/gi,
+    replace: '$1 has',
     suggestion: 'Use "has"',
-    reason: 'Plain "has" reads cleaner than "features".',
+    reason: 'Plain "has" reads cleaner than verb "features".',
   },
   {
     patternNumber: 18,
     category: CATEGORIES.C,
     label: 'Avoiding is, are, and has',
     lossless: false,
-    regex: /\bboasts\b/gi,
+    regex: /\b(?:boasts|possesses)\b/gi,
     replace: (m) => matchCase(m, 'has'),
     suggestion: 'Use "has"',
-    reason: 'Replaces promotional "boasts" with plain "has".',
+    reason: 'Replaces promotional verbs with plain "has".',
   },
   // §13 Inflated significance
   {
@@ -211,7 +316,105 @@ const AUTO_FIX_RULES = [
     suggestion: 'State why it matters plainly',
     reason: 'Softens inflated significance clichés.',
   },
-  // §12 Overused AI words
+  {
+    patternNumber: 13,
+    category: CATEGORIES.C,
+    label: 'Inflated significance',
+    lossless: false,
+    regex: /\bplays? a (?:crucial|vital|pivotal|key) role in\b/gi,
+    replace: (m) => matchCase(m, /^plays/i.test(m) ? 'helps with' : 'help with'),
+    suggestion: 'Use a direct verb',
+    reason: 'Cuts inflated "plays a crucial role in" filler.',
+  },
+  // §16 Sales language
+  {
+    patternNumber: 16,
+    category: CATEGORIES.C,
+    label: 'Sales language',
+    lossless: false,
+    regex: /\bnestled in the heart of\b/gi,
+    replace: (m) => matchCase(m, 'in'),
+    suggestion: 'Use "in"',
+    reason: 'Replaces brochure phrasing with plain location.',
+  },
+  {
+    patternNumber: 16,
+    category: CATEGORIES.C,
+    label: 'Sales language',
+    lossless: false,
+    regex: /\b(?:breathtaking|unmatched|world-class|revolutionary)\b/gi,
+    replace: (m) => {
+      const lower = m.toLowerCase();
+      if (lower === 'breathtaking') return matchCase(m, 'striking');
+      if (lower === 'unmatched') return matchCase(m, 'strong');
+      if (lower === 'world-class') return matchCase(m, 'top');
+      return matchCase(m, 'new');
+    },
+    suggestion: 'Replace hype with observable facts',
+    reason: 'Reads like brochure copy instead of neutral prose.',
+  },
+  // §12 Bloated transitions & filler phrases
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:Furthermore|Moreover|Additionally),/gi,
+    replace: (m) => matchCase(m, 'Also,'),
+    suggestion: 'Use "Also,"',
+    reason: 'Replaces stiff formal transitions with plain phrasing.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:Nevertheless|Nonetheless),/gi,
+    replace: (m) => matchCase(m, 'Still,'),
+    suggestion: 'Use "Still,"',
+    reason: 'Shorter, more natural contrast word.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:Consequently),/gi,
+    replace: (m) => matchCase(m, 'So,'),
+    suggestion: 'Use "So,"',
+    reason: 'Plainer transition.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bin order to\b/gi,
+    replace: (m) => matchCase(m, 'to'),
+    suggestion: 'Use "to"',
+    reason: 'Removes wordy filler.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bdue to the fact that\b/gi,
+    replace: (m) => matchCase(m, 'because'),
+    suggestion: 'Use "because"',
+    reason: 'Shorter, clearer phrasing.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:a wide range of|a plethora of|a myriad of)\b/gi,
+    replace: (m) => matchCase(m, 'many'),
+    suggestion: 'Use "many" or give a count',
+    reason: 'Replaces vague quantifier filler.',
+  },
+  // §12 Overused AI stock words
   {
     patternNumber: 12,
     category: CATEGORIES.C,
@@ -227,26 +430,23 @@ const AUTO_FIX_RULES = [
     category: CATEGORIES.C,
     label: 'Overused AI words',
     lossless: false,
-    regex: /\butilize(s|d|ing)?\b/gi,
-    replace: (m, suf = '') => {
-      const map = { '': 'use', s: 'uses', d: 'used', ing: 'using' };
-      return matchCase(m, map[suf.toLowerCase()] || 'use');
-    },
-    suggestion: 'Use "use"',
-    reason: 'Simpler, everyday verb.',
+    regex: /\bdelve\b/gi,
+    replace: (m) => matchCase(m, 'dig'),
+    suggestion: 'Use "dig" or "look"',
+    reason: '"delve" is a frequent AI stock word.',
   },
   {
     patternNumber: 12,
     category: CATEGORIES.C,
     label: 'Overused AI words',
     lossless: false,
-    regex: /\bleverage(s|d|ing)?\b/gi,
+    regex: /\b(?:utilize|leverage|harness)(s|d|ing)?\b/gi,
     replace: (m, suf = '') => {
       const map = { '': 'use', s: 'uses', d: 'used', ing: 'using' };
       return matchCase(m, map[suf.toLowerCase()] || 'use');
     },
     suggestion: 'Use "use"',
-    reason: 'Plain English replacement for corporate stock word.',
+    reason: 'Plain English verb instead of corporate stock word.',
   },
   {
     patternNumber: 12,
@@ -266,7 +466,7 @@ const AUTO_FIX_RULES = [
     category: CATEGORIES.C,
     label: 'Overused AI words',
     lossless: false,
-    regex: /\bfacilitate(s|d|ing)?\b/gi,
+    regex: /\b(?:facilitate|empower)(s|d|ing)?\b/gi,
     replace: (m, suf = '') => {
       const map = { '': 'help', s: 'helps', d: 'helped', ing: 'helping' };
       return matchCase(m, map[suf.toLowerCase()] || 'help');
@@ -279,10 +479,142 @@ const AUTO_FIX_RULES = [
     category: CATEGORIES.C,
     label: 'Overused AI words',
     lossless: false,
-    regex: /\bseamless\b/gi,
-    replace: (m) => matchCase(m, 'smooth'),
-    suggestion: 'Use "smooth" or explain how it works',
+    regex: /\b(?:enhance|optimize)(s|d|ing)?\b/gi,
+    replace: (m, suf = '') => {
+      const map = { '': 'improve', s: 'improves', d: 'improved', ing: 'improving' };
+      return matchCase(m, map[suf.toLowerCase()] || 'improve');
+    },
+    suggestion: 'Use "improve"',
+    reason: 'Clearer everyday verb.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bstreamline(s|d|ing)?\b/gi,
+    replace: (m, suf = '') => {
+      const map = { '': 'simplify', s: 'simplifies', d: 'simplified', ing: 'simplifying' };
+      return matchCase(m, map[suf.toLowerCase()] || 'simplify');
+    },
+    suggestion: 'Use "simplify"',
+    reason: 'Clearer everyday verb.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bfoster(s|ed|ing)?\b/gi,
+    replace: (m, suf = '') => {
+      const map = { '': 'build', s: 'builds', ed: 'built', ing: 'building' };
+      return matchCase(m, map[suf.toLowerCase()] || 'build');
+    },
+    suggestion: 'Use "build"',
+    reason: 'Plain English replacement for "foster".',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\belevate(s|d|ing)?\b/gi,
+    replace: (m, suf = '') => {
+      const map = { '': 'raise', s: 'raises', d: 'raised', ing: 'raising' };
+      return matchCase(m, map[suf.toLowerCase()] || 'raise');
+    },
+    suggestion: 'Use "raise" or "improve"',
+    reason: 'Avoids hype buzzword.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bseamless(ly)?\b/gi,
+    replace: (m, ly = '') => matchCase(m, ly ? 'smoothly' : 'smooth'),
+    suggestion: 'Use "smooth" / "smoothly"',
     reason: '"seamless" is an overused stock adjective.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\beffortless(ly)?\b/gi,
+    replace: (m, ly = '') => matchCase(m, ly ? 'easily' : 'easy'),
+    suggestion: 'Use "easy" / "easily"',
+    reason: 'More grounded wording.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:comprehensive|holistic)\b/gi,
+    replace: (m) => matchCase(m, 'full'),
+    suggestion: 'Use "full" or "complete"',
+    reason: 'Simpler, direct adjective.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:robust)\b/gi,
+    replace: (m) => matchCase(m, 'strong'),
+    suggestion: 'Use "strong" or describe reliability',
+    reason: 'Plain English replacement for "robust".',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:pivotal|crucial|vital)\b/gi,
+    replace: (m) => matchCase(m, 'important'),
+    suggestion: 'Use "important" or explain why',
+    reason: 'Overused AI emphasis word.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:innovative|groundbreaking|cutting-edge|state-of-the-art)\b/gi,
+    replace: (m) => matchCase(m, 'new'),
+    suggestion: 'Describe what is new instead',
+    reason: 'Replaces generic hype adjectives.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\b(?:intricate|multifaceted)\b/gi,
+    replace: (m) => matchCase(m, 'complex'),
+    suggestion: 'Use "complex"',
+    reason: 'Clearer everyday word.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bmeticulously\b/gi,
+    replace: (m) => matchCase(m, 'carefully'),
+    suggestion: 'Use "carefully"',
+    reason: 'Plain adverb.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\btruly\s+/gi,
+    replace: '',
+    suggestion: 'Cut empty intensifier',
+    reason: '"truly" rarely adds meaning.',
   },
   {
     patternNumber: 12,
@@ -293,6 +625,26 @@ const AUTO_FIX_RULES = [
     replace: (m) => matchCase(m, 'big improvement'),
     suggestion: 'State the actual benefit',
     reason: 'Replaces hype cliché with plain language.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bever-evolving\b/gi,
+    replace: (m) => matchCase(m, 'changing'),
+    suggestion: 'Use "changing"',
+    reason: 'Simpler wording.',
+  },
+  {
+    patternNumber: 12,
+    category: CATEGORIES.C,
+    label: 'Overused AI words',
+    lossless: false,
+    regex: /\bfast-paced\b/gi,
+    replace: (m) => matchCase(m, 'busy'),
+    suggestion: 'Use "busy" or be specific',
+    reason: 'Avoids stock cliché.',
   },
 ];
 
