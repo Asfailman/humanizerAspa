@@ -96,13 +96,27 @@
               <input id="strict-copyedit" type="checkbox" />
               <span>Strict copyedit (lossless fixes only)</span>
             </label>
+
+            <details class="voice-details">
+              <summary>Optional: match your own writing voice (for AI prompt)</summary>
+              <label for="writing-sample" class="sr-only">Optional writing sample</label>
+              <textarea
+                id="writing-sample"
+                class="sample-editor"
+                placeholder="Paste 2-3 paragraphs you wrote so ChatGPT/Claude/Gemini matches your tone and rhythm..."
+              ></textarea>
+            </details>
           </div>
 
           <div class="actions">
-            <button id="humanize-btn" type="button" class="btn btn-primary">Humanize</button>
-            <button id="sample-btn" type="button" class="btn btn-secondary">Try sample</button>
+            <button id="humanize-btn" type="button" class="btn btn-primary">Quick rule cleanup</button>
+            <button id="copy-prompt-btn" type="button" class="btn btn-secondary">Copy full AI prompt</button>
+            <button id="sample-btn" type="button" class="btn btn-ghost">Try sample</button>
             <button id="clear-btn" type="button" class="btn btn-ghost">Clear</button>
           </div>
+          <p class="helper-note">
+            <strong>For essays &amp; full rewrites:</strong> click <strong>Copy full AI prompt</strong> and paste it into ChatGPT, Claude, or Gemini. It bundles the full <code>SKILL.md</code> instructions with your document.
+          </p>
         </section>
 
         <!-- Output Panel -->

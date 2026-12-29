@@ -4,6 +4,7 @@ import {
   humanizeText,
   countWords,
   computeWordDiff,
+  buildAiPrompt,
   SAMPLE_DRAFT,
 } from '../docs/humanizer-engine.js';
 
@@ -170,4 +171,20 @@ test('countWords and computeWordDiff behave accurately', () => {
   assert.ok(diff.some((d) => d.type === 'same' && d.value === 'hello'));
   assert.ok(diff.some((d) => d.type === 'removed' && d.value === 'world'));
   assert.ok(diff.some((d) => d.type === 'added' && d.value === 'friend'));
+});
+
+test('buildAiPrompt combines SKILL.md instructions, draft, and optional writing sample', () => {
+  const prompt = buildAiPrompt('# Humanizer\nRules here.', 'My AI essay.', {
+    strictCopyedit: true,
+    writingSample: 'I write short, plain sentences.',
+  });
+
+  assert.match(prompt, /# Humanizer\nRules here\./);
+  assert.match(prompt, /<draft>\nMy AI essay\.\n<\/draft>/);
+  assert.match(prompt, /<writing_sample>\nI write short, plain sentences\.\n<\/writing_sample>/);
+  assert.match(prompt, /only the facts supplied/i);
+
+  const simple = buildAiPrompt('# Rules', 'Draft text.');
+  assert.doesNotMatch(simple, /<writing_sample>/);
+  assert.match(simple, /<draft>\nDraft text\.\n<\/draft>/);
 });

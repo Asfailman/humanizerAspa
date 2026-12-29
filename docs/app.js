@@ -2,6 +2,7 @@ import {
   humanizeText,
   computeWordDiff,
   countWords,
+  buildAiPrompt,
   SAMPLE_DRAFT,
 } from './humanizer-engine.js';
 import {
@@ -29,7 +30,9 @@ const el = {
   inputText: document.getElementById('input-text'),
   inputWordCount: document.getElementById('input-word-count'),
   strictCopyedit: document.getElementById('strict-copyedit'),
+  writingSample: document.getElementById('writing-sample'),
   humanizeBtn: document.getElementById('humanize-btn'),
+  copyPromptBtn: document.getElementById('copy-prompt-btn'),
   sampleBtn: document.getElementById('sample-btn'),
   clearBtn: document.getElementById('clear-btn'),
   outputText: document.getElementById('output-text'),
@@ -321,16 +324,71 @@ for (const tab of el.tabs) {
   });
 }
 
+let cachedSkillMarkdown = null;
+
+async function loadSkillMarkdown() {
+  if (cachedSkillMarkdown) return cachedSkillMarkdown;
+  const sources = [
+    './SKILL.md',
+    'https://raw.githubusercontent.com/Asfailman/humanizerAspa/main/SKILL.md',
+  ];
+  for (const url of sources) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) {
+        cachedSkillMarkdown = await response.text();
+        return cachedSkillMarkdown;
+      }
+    } catch {
+      // Try next fallback source
+    }
+  }
+  return '';
+}
+
+async function copyString(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const temp = document.createElement('textarea');
+  temp.value = text;
+  temp.style.position = 'fixed';
+  temp.style.opacity = '0';
+  document.body.appendChild(temp);
+  temp.select();
+  document.execCommand('copy');
+  temp.remove();
+}
+
+el.copyPromptBtn.addEventListener('click', async () => {
+  hideBanner();
+  const draft = el.inputText.value;
+  if (!draft.trim()) {
+    showBanner('Paste some text or upload a document first.', 'warning');
+    return;
+  }
+  el.copyPromptBtn.disabled = true;
+  try {
+    const skillMd = await loadSkillMarkdown();
+    const prompt = buildAiPrompt(skillMd, draft, {
+      strictCopyedit: el.strictCopyedit.checked,
+      writingSample: el.writingSample ? el.writingSample.value : '',
+    });
+    await copyString(prompt);
+    showToast('AI prompt copied — paste into ChatGPT, Claude, or Gemini!');
+  } catch {
+    showBanner('Could not copy the prompt automatically. Try again or allow clipboard access.', 'warning');
+  } finally {
+    el.copyPromptBtn.disabled = false;
+  }
+});
+
 el.copyBtn.addEventListener('click', async () => {
   const text = el.outputText.value;
   if (!text) return;
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      el.outputText.select();
-      document.execCommand('copy');
-    }
+    await copyString(text);
     showToast('Copied humanized text');
   } catch {
     showBanner('Could not copy automatically. Select the text and press Ctrl+C / Cmd+C.', 'warning');

@@ -1016,3 +1016,27 @@ export function humanizeText(input, options = {}) {
     },
   };
 }
+
+export function buildAiPrompt(skillMarkdown, draft, options = {}) {
+  const instructions = (skillMarkdown || '').trim();
+  const cleanDraft = (draft || '').trim();
+  const sample = (options.writingSample || '').trim();
+  const strictNote = options.strictCopyedit
+    ? '\nStrict copyedit: use only the facts supplied in the draft. Do not add new facts.'
+    : '';
+
+  const parts = [
+    `Follow the Humanizer instructions below to rewrite the draft so it reads naturally and sounds like the writer, without changing what it says. Preserve all direct quotations, citations, numbers, and conclusions. Return only the finished rewrite.${strictNote}`,
+  ];
+
+  if (instructions) {
+    parts.push(`<humanizer_instructions>\n${instructions}\n</humanizer_instructions>`);
+  }
+
+  if (sample) {
+    parts.push(`Match the style and voice of this writing sample (use it for style only, not facts):\n<writing_sample>\n${sample}\n</writing_sample>`);
+  }
+
+  parts.push(`<draft>\n${cleanDraft}\n</draft>`);
+  return parts.join('\n\n');
+}
