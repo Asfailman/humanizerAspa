@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Humanizer — Rewrite AI-sounding prose in your browser</title>
+    <meta
+      name="description"
+      content="Paste text or upload PDF, Word (.docx), TXT, or Markdown files to remove AI writing patterns directly in your browser. Copy or download as .docx or .pdf."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='system-ui,sans-serif' font-size='36' font-weight='700' fill='%23fff'%3EH%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- Pinned client-side libraries (loaded in browser; zero backend uploads) -->
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <div>
+            <h1>Humanizer</h1>
+            <p class="tagline">Clean up AI-sounding prose from pasted text or uploaded documents.</p>
+          </div>
+        </div>
+        <div class="header-meta">
+          <span class="privacy-badge">Runs in your browser &middot; Nothing is uploaded</span>
+          <a
+            class="repo-link"
+            href="https://github.com/Asfailman/humanizerAspa"
+            target="_blank"
+            rel="noopener noreferrer"
+          >GitHub</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="banner" class="banner" role="alert" aria-live="polite" hidden></div>
+
+      <div class="workspace">
+        <!-- Input Panel -->
+        <section class="panel" aria-labelledby="input-heading">
+          <div class="panel-header">
+            <h2 id="input-heading">1. Draft or Document</h2>
+            <span id="input-word-count" class="meta-count">0 words</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a PDF, DOCX, TXT, or MD file">
+            <input
+              id="file-input"
+              type="file"
+              accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+              hidden
+            />
+            <div class="dropzone-content">
+              <strong class="dropzone-title">Drop a document here or click to browse</strong>
+              <span class="dropzone-sub">Supports .pdf, .docx, .txt, and .md</span>
+            </div>
+          </div>
+
+          <div id="file-chip" class="file-chip" hidden>
+            <span id="file-chip-name" class="file-chip-name"></span>
+            <button id="file-clear-btn" type="button" class="link-btn" aria-label="Remove loaded file">Remove</button>
+          </div>
+
+          <label for="input-text" class="sr-only">Paste text to humanize</label>
+          <textarea
+            id="input-text"
+            class="editor"
+            placeholder="Paste your draft here, or upload a PDF/Word file above..."
+            spellcheck="true"
+          ></textarea>
+
+          <div class="controls">
+            <div class="mode-group" role="radiogroup" aria-label="Editing mode">
+              <label class="radio-pill">
+                <input type="radio" name="mode" value="auto" checked />
+                <span>Auto-fix safe patterns</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="mode" value="review" />
+                <span>Review only</span>
+              </label>
+            </div>
+
+            <label class="checkbox-label">
+              <input id="strict-copyedit" type="checkbox" />
+              <span>Strict copyedit (lossless fixes only)</span>
+            </label>
+          </div>
+
+          <div class="actions">
+            <button id="humanize-btn" type="button" class="btn btn-primary">Humanize</button>
+            <button id="sample-btn" type="button" class="btn btn-secondary">Try sample</button>
+            <button id="clear-btn" type="button" class="btn btn-ghost">Clear</button>
+          </div>
+        </section>
+
+        <!-- Output Panel -->
+        <section class="panel" aria-labelledby="output-heading">
+          <div class="panel-header">
+            <h2 id="output-heading">2. Result</h2>
+            <div class="tabs" role="tablist" aria-label="Output views">
+              <button
+                id="tab-humanized"
+                class="tab active"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="view-humanized"
+              >Humanized</button>
+              <button
+                id="tab-changes"
+                class="tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="view-changes"
+              >Changes</button>
+              <button
+                id="tab-diff"
+                class="tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="view-diff"
+              >Diff</button>
+            </div>
+          </div>
+
+          <div id="stats-bar" class="stats-bar">
+            <span class="stat"><strong id="stat-original">0</strong> original words</span>
+            <span class="stat"><strong id="stat-final">0</strong> final words</span>
+            <span class="stat stat-fixed"><strong id="stat-fixed">0</strong> auto-fixed</span>
+            <span class="stat stat-review"><strong id="stat-review">0</strong> for review</span>
+          </div>
+
+          <div id="view-humanized" class="tab-panel" role="tabpanel" aria-labelledby="tab-humanized">
+            <label for="output-text" class="sr-only">Humanized output</label>
+            <textarea
+              id="output-text"
+              class="editor output-editor"
+              placeholder="Your humanized text will appear here. You can edit it before copying or downloading."
+              spellcheck="true"
+            ></textarea>
+          </div>
+
+          <div id="view-changes" class="tab-panel" role="tabpanel" aria-labelledby="tab-changes" hidden>
+            <div id="changes-list" class="changes-list">
+              <p class="empty-state">Run <strong>Humanize</strong> to see applied fixes and flagged patterns.</p>
+            </div>
+          </div>
+
+          <div id="view-diff" class="tab-panel" role="tabpanel" aria-labelledby="tab-diff" hidden>
+            <div id="diff-view" class="diff-view">
+              <p class="empty-state">Run <strong>Humanize</strong> to compare the original draft and rewrite.</p>
+            </div>
+          </div>
+
+          <div class="actions output-actions">
+            <button id="copy-btn" type="button" class="btn btn-primary" disabled>Copy text</button>
+            <button id="download-docx-btn" type="button" class="btn btn-secondary" disabled>Download .docx</button>
+            <button id="download-pdf-btn" type="button" class="btn btn-secondary" disabled>Download .pdf</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        Powered by the 26 writing patterns from
+        <a href="https://github.com/Asfailman/humanizerAspa/blob/main/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md</a>.
+        Rule-based checks run locally in your browser; review flagged lines to keep your voice and meaning.
+      </p>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

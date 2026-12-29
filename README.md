@@ -14,7 +14,7 @@ npx skills add blader/humanizer
 
 [Claude Code](#claude-code) · [Codex](#codex) · [Cursor](#cursor) · [Claude Desktop](#claudeai-and-claude-desktop) · [More ways to install](#installation)
 
-If you don't use a terminal, open [SKILL.md](SKILL.md), copy the prompt into your chat, and paste your draft underneath.
+If you don't use a terminal, open [SKILL.md](SKILL.md), copy the prompt into your chat, and paste your draft underneath. Or open the [Humanizer web app](https://asfailman.github.io/humanizerAspa/) in your browser to paste text or upload `.pdf`, `.docx`, `.txt`, and `.md` files (nothing leaves your device).
 
 ## Try it
 
